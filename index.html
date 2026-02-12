@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Au Bureau Connect - Ultimate System</title>
+    
+    <!-- CDN -->
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.1.1/model-viewer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --ab-black: #0f0f0f;
+            --ab-dark: #1a1a1a;
+            --ab-gold: #c5a059;
+            --ab-gold-bright: #e0b769;
+            --ab-white: #ffffff;
+            --mgr-bg: #f0f2f5;
+            --mgr-card: #ffffff;
+            --mgr-accent: #2c3e50;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --info: #3498db;
+            --glass: rgba(255, 255, 255, 0.05);
+            --shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Roboto', sans-serif; background: var(--ab-black); color: var(--ab-white); overflow-x: hidden; }
+        h1, h2, h3, h4, .oswald { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-gold { 0% { box-shadow: 0 0 0 0 rgba(197, 160, 89, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(197, 160, 89, 0); } 100% { box-shadow: 0 0 0 0 rgba(197, 160, 89, 0); } }
+
+        /* --- NAVIGATION & LAYOUT --- */
+        .page { display: none; min-height: 100vh; width: 100%; position: relative; }
+        .page.active { display: block; animation: fadeIn 0.4s ease; }
+
+        #admin-access {
+            position: fixed; bottom: 20px; right: 20px; z-index: 1000;
+            background: rgba(0,0,0,0.5); border: 2px solid var(--ab-gold);
+            color: var(--ab-gold); width: 50px; height: 50px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            transition: all 0.3s; backdrop-filter: blur(5px);
+        }
+        #admin-access:hover { transform: scale(1.1) rotate(180deg); background: var(--ab-gold); color: black; box-shadow: 0 0 15px var(--ab-gold); }
+
+        /* =========================================
+           INTERFACE CLIENT
+           ========================================= */
+        .client-nav {
+            padding: 15px 25px; display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; background: rgba(15,15,15,0.95); z-index: 100; 
+            border-bottom: 1px solid rgba(197, 160, 89, 0.3); backdrop-filter: blur(10px);
+        }
+        
+        /* Panier Flottant */
+        .cart-trigger {
+            position: relative; cursor: pointer; padding: 10px;
+        }
+        .cart-badge {
+            position: absolute; top: 0; right: 0; background: var(--danger); color: white;
+            font-size: 0.7rem; width: 18px; height: 18px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-weight: bold;
+        }
+
+        .hero { 
+            height: 35vh; width: 100%; position: relative;
+            background: radial-gradient(circle at center, #2c2c2c 0%, #000 100%);
+            border-bottom: 2px solid var(--ab-gold);
+        }
+        
+        .menu-grid { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; padding-bottom: 100px; }
+        .menu-item-card { 
+            background: var(--ab-dark); border-radius: 16px; overflow: hidden; 
+            border: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: 0.3s;
+            position: relative;
+        }
+        .menu-item-card:hover { border-color: var(--ab-gold); transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        .item-img { height: 180px; width: 100%; background-size: cover; background-position: center; position: relative; }
+        .item-tag {
+            position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); 
+            color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 0.7rem; 
+            backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2);
+        }
+        .tag-vegan { border-color: var(--success); color: var(--success); }
+        .tag-hot { border-color: var(--danger); color: var(--danger); }
+        
+        .item-price { position: absolute; bottom: 10px; right: 10px; background: var(--ab-gold); color: #000; padding: 5px 12px; border-radius: 20px; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+
+        /* =========================================
+           INTERFACE MANAGEMENT
+           ========================================= */
+        #manager-root { background: var(--mgr-bg); color: #333; display: flex; min-height: 100vh; }
+        .mgr-sidebar { 
+            width: 260px; background: var(--mgr-accent); height: 100vh; position: sticky; top: 0;
+            padding: 20px; color: white; display: flex; flex-direction: column;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+        }
+        .mgr-logo { font-size: 1.5rem; font-weight: 700; margin-bottom: 40px; color: var(--ab-gold); text-align: center; border: 2px solid var(--ab-gold); padding: 10px; border-radius: 8px; }
+        
+        .mgr-link { 
+            padding: 15px; margin-bottom: 10px; border-radius: 10px; cursor: pointer; 
+            display: flex; align-items: center; gap: 15px; color: #bdc3c7; transition: 0.3s;
+            font-family: 'Oswald'; letter-spacing: 0.5px;
+        }
+        .mgr-link:hover { background: rgba(255,255,255,0.05); color: white; }
+        .mgr-link.active { background: var(--ab-gold); color: #000; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        
+        .mgr-main { flex: 1; padding: 30px; overflow-y: auto; height: 100vh; }
+        .mgr-section { display: none; }
+        .mgr-section.active { display: block; animation: fadeIn 0.3s ease; }
+
+        /* Table Map Styles */
+        .table-map {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+            background: white; padding: 30px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        }
+        .table-spot {
+            height: 120px; border-radius: 15px; border: 2px dashed #ddd;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.3s; position: relative;
+        }
+        .table-spot:hover { border-color: var(--mgr-accent); background: #f9f9f9; }
+        .table-spot.occupied { background: #fee; border: 2px solid var(--danger); color: var(--danger); }
+        .table-spot.free { background: #eff; border: 2px solid var(--success); color: var(--success); }
+        .table-spot i { font-size: 2rem; margin-bottom: 10px; }
+        
+        /* Kitchen Ticket Timers */
+        .ticket-timer {
+            font-family: 'Courier New', monospace; font-weight: bold; 
+            background: #333; color: var(--ab-gold); padding: 2px 6px; border-radius: 4px;
+        }
+
+        /* MODALS */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); display: none; align-items: center;
+            justify-content: center; z-index: 2000; backdrop-filter: blur(8px);
+        }
+        .modal-content {
+            background: white; color: #333; padding: 30px; border-radius: 24px;
+            width: 95%; max-width: 500px; position: relative;
+            max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        
+        /* Receipt Style */
+        .receipt {
+            background: #fff; padding: 20px; border: 1px solid #eee; 
+            font-family: 'Courier New', monospace; color: #000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-top: 20px;
+            position: relative;
+        }
+        .receipt::after {
+            content: ""; position: absolute; bottom: -10px; left: 0; width: 100%; height: 10px;
+            background: radial-gradient(circle, transparent 50%, #fff 50%), radial-gradient(circle, transparent 50%, #fff 50%);
+            background-position: 0 0, 10px 0; background-size: 20px 20px;
+        }
+
+        /* Buttons */
+        .btn-gold { background: var(--ab-gold); color: #000; border: none; padding: 12px 20px; border-radius: 30px; font-weight: bold; cursor: pointer; transition: 0.3s; width: 100%; font-family: 'Oswald'; text-transform: uppercase; }
+        .btn-gold:hover { background: var(--ab-gold-bright); transform: translateY(-2px); }
+        .btn-outline { background: transparent; border: 2px solid var(--ab-gold); color: var(--ab-gold); padding: 10px 20px; border-radius: 30px; font-weight: bold; cursor: pointer; }
+
+        /* Utils */
+        .category-scroll { display: flex; overflow-x: auto; padding: 15px 20px; gap: 12px; scrollbar-width: none; }
+        .cat-btn { background: var(--ab-dark); border: 1px solid #333; color: #aaa; padding: 10px 25px; border-radius: 25px; white-space: nowrap; cursor: pointer; font-family: 'Oswald'; transition: 0.3s; }
+        .cat-btn.active { background: var(--ab-gold); color: #000; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <!-- BOUTON ADMIN DISCRET -->
+    <div id="admin-access" onclick="toggleAppMode()" title="Basculer Mode Client/Manager">
+        <i class="fa-solid fa-user-gear"></i>
+    </div>
+
+    <!-- =========================================
+         MODALS (Client)
+         ========================================= -->
+    
+    <!-- DETAIL PRODUIT -->
+    <div id="detail-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span style="position:absolute; top:15px; right:20px; cursor:pointer; font-size:1.5rem;" onclick="closeModal('detail-modal')">&times;</span>
+            <img id="detail-img" style="width:100%; height:220px; object-fit:cover; border-radius:15px;" src="" alt="Détail">
+            <div style="margin-top:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h2 id="detail-title" class="oswald" style="font-size:1.8rem;"></h2>
+                    <span id="detail-price" style="font-size:1.4rem; color:var(--ab-gold); font-weight:bold;"></span>
+                </div>
+                <p id="detail-desc" style="color:#666; margin:10px 0; line-height:1.6;"></p>
+                
+                <hr style="border:0; border-top:1px solid #eee; margin:20px 0;">
+                
+                <h4 class="oswald">Personnalisation</h4>
+                <div style="margin-top:10px;">
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Cuisson</label>
+                    <select id="detail-cuisson" style="width:100%; padding:10px; border-radius:8px; border:1px solid #ddd;">
+                        <option>Bleu</option>
+                        <option>Saignant</option>
+                        <option selected>À Point</option>
+                        <option>Bien cuit</option>
+                    </select>
+                </div>
+                
+                <button class="btn-gold" style="margin-top:25px;" onclick="addToCartFromModal()">
+                    <i class="fa-solid fa-cart-plus"></i> Ajouter à la commande
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANIER (CART) -->
+    <div id="cart-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span style="position:absolute; top:15px; right:20px; cursor:pointer;" onclick="closeModal('cart-modal')">&times;</span>
+            <h2 class="oswald">Ma Commande <span style="color:var(--ab-gold);">Table 12</span></h2>
+            <div id="cart-items" style="margin:20px 0; max-height:300px; overflow-y:auto;">
+                <!-- Items injectés par JS -->
+                <p style="text-align:center; color:#999; padding:20px;">Votre panier est vide.</p>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:1.2rem; font-weight:bold; margin-top:20px; padding-top:15px; border-top:2px dashed #eee;">
+                <span>Total</span>
+                <span id="cart-total">0.00 €</span>
+            </div>
+            <button id="btn-pay" class="btn-gold" style="margin-top:20px;" onclick="processPayment()" disabled>
+                <i class="fa-brands fa-apple"></i> Payer maintenant
+            </button>
+        </div>
+    </div>
+
+    <!-- PAIEMENT & REÇU -->
+    <div id="payment-success-modal" class="modal-overlay">
+        <div class="modal-content" style="text-align:center;">
+            <i class="fa-solid fa-circle-check" style="font-size:4rem; color:var(--success); margin-bottom:20px;"></i>
+            <h2 class="oswald">Paiement Validé !</h2>
+            <p>La cuisine a reçu votre commande.</p>
+            
+            <div class="receipt">
+                <div style="text-align:center; margin-bottom:10px; font-weight:bold;">AU BUREAU - CONNECT</div>
+                <div style="text-align:center; margin-bottom:15px; font-size:0.8rem;">12 Rue de la République<br>75001 Paris</div>
+                <hr style="border-top:1px dashed #ccc;">
+                <div id="receipt-items" style="text-align:left; font-size:0.9rem; margin:10px 0;"></div>
+                <hr style="border-top:1px dashed #ccc;">
+                <div style="display:flex; justify-content:space-between; font-weight:bold; margin-top:5px;">
+                    <span>TOTAL CB</span>
+                    <span id="receipt-total"></span>
+                </div>
+                <div style="text-align:center; margin-top:15px; font-size:0.8rem;">Merci de votre visite !</div>
+                <div style="text-align:center; font-size:0.7rem;">TVA incluse</div>
+            </div>
+            <button class="btn-outline" style="margin-top:20px; border-color:#333; color:#333;" onclick="closeModal('payment-success-modal')">Fermer</button>
+        </div>
+    </div>
+
+    <!-- =========================================
+         PAGE: CLIENT (MENU)
+         ========================================= -->
+    <div id="page-client" class="page active">
+        <nav class="client-nav">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <i class="fa-solid fa-bars" style="color:white; font-size:1.2rem;"></i>
+                <div class="oswald" style="color:var(--ab-gold); font-size: 1.4rem; letter-spacing:2px;">AU BUREAU</div>
+            </div>
+            <div class="cart-trigger" onclick="openCart()">
+                <i class="fa-solid fa-basket-shopping" style="font-size:1.5rem;"></i>
+                <div id="cart-count" class="cart-badge">0</div>
+            </div>
+        </nav>
+
+        <div class="hero">
+            <model-viewer 
+                src="https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/Burger/glTF-Binary/Burger.glb" 
+                alt="Burger Signature" auto-rotate camera-controls shadow-intensity="2"
+                loading="eager" environment-image="neutral" exposure="0.8"
+                style="width: 100%; height: 100%; --poster-color: transparent;">
+            </model-viewer>
+            <div style="position:absolute; bottom:20px; left:20px; z-index:10;">
+                <h1 style="font-size:2.5rem; text-shadow:0 2px 10px black;">LE BOSS</h1>
+                <p style="color:var(--ab-gold); font-weight:bold;">BURGER SIGNATURE</p>
+            </div>
+        </div>
+
+        <div class="category-scroll">
+            <div class="cat-btn active" onclick="filterMenu('all', this)">Tout</div>
+            <div class="cat-btn" onclick="filterMenu('burger', this)">Burgers</div>
+            <div class="cat-btn" onclick="filterMenu('plat', this)">Plats</div>
+            <div class="cat-btn" onclick="filterMenu('boisson', this)">Boissons</div>
+            <div class="cat-btn" onclick="filterMenu('dessert', this)">Desserts</div>
+        </div>
+
+        <section class="menu-grid" id="client-menu-grid"></section>
+    </div>
+
+    <!-- =========================================
+         PAGE: MANAGEMENT (ERP)
+         ========================================= -->
+    <div id="page-manager" class="page">
+        <div id="manager-root">
+            <aside class="mgr-sidebar">
+                <div class="mgr-logo">AB <span style="color:white">ERP</span></div>
+                
+                <div class="mgr-link active" onclick="showMgrSection('dashboard', this)"><i class="fa-solid fa-gauge-high"></i> Dashboard</div>
+                <div class="mgr-link" onclick="showMgrSection('kitchen', this)"><i class="fa-solid fa-fire-burner"></i> Cuisine Live</div>
+                <div class="mgr-link" onclick="showMgrSection('tables', this)"><i class="fa-solid fa-map-location-dot"></i> Plan de Salle</div>
+                <div class="mgr-link" onclick="showMgrSection('stock', this)"><i class="fa-solid fa-boxes-stacked"></i> Stocks</div>
+                <div class="mgr-link" onclick="showMgrSection('forecast', this)"><i class="fa-solid fa-wand-magic-sparkles"></i> Prévisions IA</div>
+                
+                <div style="margin-top:auto; padding-top:20px; border-top:1px solid rgba(255,255,255,0.1);">
+                    <div style="display:flex; align-items:center; gap:10px; font-size:0.9rem;">
+                        <img src="https://randomuser.me/api/portraits/men/32.jpg" style="width:30px; height:30px; border-radius:50%;">
+                        <div>
+                            <div>Admin</div>
+                            <small style="color:#aaa;">Manager</small>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <main class="mgr-main">
+                <!-- DASHBOARD / AI -->
+                <section id="mgr-dashboard" class="mgr-section active">
+                    <h2 class="oswald" style="margin-bottom:20px;">Vue d'ensemble</h2>
+                    
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:20px; margin-bottom:30px;">
+                        <div style="background:linear-gradient(135deg, #2c3e50, #000); padding:20px; border-radius:15px; color:white;">
+                            <div style="font-size:0.8rem; opacity:0.7;">Chiffre d'Affaires (Live)</div>
+                            <div style="font-size:2rem; font-weight:bold; margin-top:5px;">2,450 €</div>
+                            <div style="font-size:0.8rem; color:var(--success); margin-top:5px;"><i class="fa-solid fa-arrow-trend-up"></i> +12% vs J-1</div>
+                        </div>
+                        <div style="background:white; padding:20px; border-radius:15px; box-shadow:0 4px 10px rgba(0,0,0,0.05);">
+                            <div style="font-size:0.8rem; color:#888;">Tickets Ouverts</div>
+                            <div style="font-size:2rem; font-weight:bold; color:var(--ab-gold); margin-top:5px;">8</div>
+                        </div>
+                        <div style="background:white; padding:20px; border-radius:15px; box-shadow:0 4px 10px rgba(0,0,0,0.05);">
+                            <div style="font-size:0.8rem; color:#888;">Prévision IA (21h)</div>
+                            <div style="font-size:2rem; font-weight:bold; color:var(--info); margin-top:5px;">Haute</div>
+                            <small>Match de Rugby ce soir</small>
+                        </div>
+                    </div>
+
+                    <div style="background:white; padding:25px; border-radius:15px; height: 350px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                        <h4 style="margin-bottom:15px;">Analyse des Ventes & Prédictions</h4>
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </section>
+
+                <!-- CUISINE -->
+                <section id="mgr-kitchen" class="mgr-section">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                        <h2 class="oswald">Écran Cuisine (KDS)</h2>
+                        <span style="background:var(--ab-gold); color:black; padding:5px 15px; border-radius:20px; font-weight:bold;">En Direct</span>
+                    </div>
+                    <div id="kitchen-display" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap:15px;"></div>
+                </section>
+
+                <!-- PLAN DE SALLE -->
+                <section id="mgr-tables" class="mgr-section">
+                    <h2 class="oswald" style="margin-bottom:20px;">Gestion des Tables</h2>
+                    <div class="table-map" id="table-grid">
+                        <!-- Généré par JS -->
+                    </div>
+                    
+                    <div style="margin-top:30px; background:white; padding:20px; border-radius:15px; box-shadow:0 4px 10px rgba(0,0,0,0.05);">
+                        <h4 class="oswald">Staff en Service</h4>
+                        <div style="display:flex; gap:15px; margin-top:15px;">
+                            <div style="display:flex; align-items:center; gap:10px; background:#f5f5f5; padding:8px 15px; border-radius:30px;">
+                                <div style="width:10px; height:10px; background:var(--success); border-radius:50%;"></div> Jean (Carré A)
+                            </div>
+                            <div style="display:flex; align-items:center; gap:10px; background:#f5f5f5; padding:8px 15px; border-radius:30px;">
+                                <div style="width:10px; height:10px; background:var(--warning); border-radius:50%;"></div> Sophie (Carré B)
+                            </div>
+                            <div style="display:flex; align-items:center; gap:10px; background:#f5f5f5; padding:8px 15px; border-radius:30px;">
+                                <div style="width:10px; height:10px; background:#ccc; border-radius:50%;"></div> Marc (Pause)
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- STOCKS -->
+                <section id="mgr-stock" class="mgr-section">
+                    <h2 class="oswald">Inventaire Intelligent</h2>
+                    <div style="margin-top:20px; background:white; border-radius:15px; overflow:hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                        <table style="width:100%; border-collapse: collapse; text-align:left;">
+                            <thead style="background:#f9f9f9; color:#666;">
+                                <tr>
+                                    <th style="padding:15px;">Produit</th>
+                                    <th style="padding:15px;">Statut</th>
+                                    <th style="padding:15px;">Niveau</th>
+                                    <th style="padding:15px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stock-list"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- NEW: PREVISIONS -->
+                <section id="mgr-forecast" class="mgr-section">
+                    <h2 class="oswald" style="margin-bottom:20px;">Cerveau IA - Prévisions</h2>
+                    
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:25px;">
+                        
+                        <!-- Card 1: Contexte -->
+                        <div style="background:linear-gradient(135deg, #1e3c72, #2a5298); color:white; padding:25px; border-radius:20px;">
+                            <h3 class="oswald"><i class="fa-solid fa-cloud-bolt"></i> Contexte Soirée</h3>
+                            <div style="margin-top:20px; display:flex; align-items:center; gap:20px;">
+                                <i class="fa-solid fa-cloud-showers-heavy" style="font-size:3rem;"></i>
+                                <div>
+                                    <div style="font-size:1.5rem; font-weight:bold;">Pluie & Froid</div>
+                                    <small>Temp: 8°C | Vent: 15km/h</small>
+                                </div>
+                            </div>
+                            <hr style="border-color:rgba(255,255,255,0.2); margin:20px 0;">
+                            <div style="background:rgba(0,0,0,0.2); padding:10px 15px; border-radius:10px;">
+                                <i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);"></i> <strong>Impact:</strong> Tendance "Comfort Food". Hausse prévue des plats chauds (+40%) et baisse terrasse (-100%).
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Events -->
+                        <div style="background:white; padding:25px; border-radius:20px; box-shadow:0 4px 15px rgba(0,0,0,0.05);">
+                            <h3 class="oswald" style="color:#333;"><i class="fa-solid fa-calendar-check"></i> Agenda Local</h3>
+                            <div style="margin-top:20px;">
+                                <div style="display:flex; justify-content:space-between; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #eee;">
+                                    <div>
+                                        <strong>Match Rugby (France - Irlande)</strong><br>
+                                        <small style="color:#888;">Diffusion TV - 21h00</small>
+                                    </div>
+                                    <span style="background:var(--ab-gold); color:black; padding:5px 10px; border-radius:15px; height:fit-content; font-size:0.8rem; font-weight:bold;">TRES HAUT</span>
+                                </div>
+                                <div style="display:flex; justify-content:space-between;">
+                                    <div>
+                                        <strong>Concert Zénith</strong><br>
+                                        <small style="color:#888;">Sortie 23h30</small>
+                                    </div>
+                                    <span style="background:#eee; color:#666; padding:5px 10px; border-radius:15px; height:fit-content; font-size:0.8rem; font-weight:bold;">MOYEN</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Actions -->
+                        <div style="background:white; padding:25px; border-radius:20px; box-shadow:0 4px 15px rgba(0,0,0,0.05);">
+                            <h3 class="oswald" style="color:#333;"><i class="fa-solid fa-robot"></i> Actions Recommandées</h3>
+                            <ul style="margin-top:20px; list-style:none;">
+                                <li style="margin-bottom:15px; display:flex; gap:15px; align-items:start;">
+                                    <div style="background:var(--success); color:white; width:25px; height:25px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-check"></i></div>
+                                    <div>
+                                        <strong>Staffing Salle</strong><br>
+                                        <span style="color:#666; font-size:0.9rem;">Prolonger 2 serveurs jusqu'à 23h (Après-match).</span>
+                                    </div>
+                                </li>
+                                <li style="margin-bottom:15px; display:flex; gap:15px; align-items:start;">
+                                    <div style="background:var(--warning); color:white; width:25px; height:25px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-check"></i></div>
+                                    <div>
+                                        <strong>Cuisine (Mise en place)</strong><br>
+                                        <span style="color:#666; font-size:0.9rem;">Pré-cuire 40 portions de frites pour le rush de 21h.</span>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- Card 4: Stock Alert Forecast -->
+                        <div style="background:white; padding:25px; border-radius:20px; box-shadow:0 4px 15px rgba(0,0,0,0.05);">
+                            <h3 class="oswald" style="color:#333;"><i class="fa-solid fa-boxes-packing"></i> Alertes Stock (Fin de service)</h3>
+                            <div style="margin-top:20px;">
+                                <div style="margin-bottom:15px;">
+                                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                                        <strong>Fûts Guinness</strong>
+                                        <span style="color:var(--danger); font-weight:bold;">Rupture probable 22h30</span>
+                                    </div>
+                                    <div style="height:6px; background:#eee; border-radius:3px; overflow:hidden;">
+                                        <div style="width:20%; height:100%; background:var(--danger);"></div>
+                                    </div>
+                                </div>
+                                 <div style="margin-bottom:15px;">
+                                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                                        <strong>Pains Burger</strong>
+                                        <span style="color:var(--success); font-weight:bold;">OK</span>
+                                    </div>
+                                    <div style="height:6px; background:#eee; border-radius:3px; overflow:hidden;">
+                                        <div style="width:70%; height:100%; background:var(--success);"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="btn-outline" style="width:100%; margin-top:10px; font-size:0.8rem;">Commander maintenant</button>
+                        </div>
+
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        /* --- DATAS --- */
+        const MENU = [
+            { id: 1, type: 'burger', name: 'The Boss Burger', price: 18.50, img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80', desc: 'Bœuf Black Angus, cheddar affiné, sauce pub fumée.', tags: ['Best Seller'] },
+            { id: 2, type: 'burger', name: 'Chicken Crispy', price: 16.90, img: 'https://images.unsplash.com/photo-1513185158878-8d8c196702d5?auto=format&fit=crop&w=600&q=80', desc: 'Poulet pané aux épices, guacamole, oignons rouges.', tags: [] },
+            { id: 3, type: 'burger', name: 'Veggie Mountain', price: 15.90, img: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=600&q=80', desc: 'Galette de quinoa, avocat, sauce yaourt.', tags: ['Vegan'] },
+            { id: 4, type: 'plat', name: 'Fish & Chips', price: 17.50, img: 'https://images.unsplash.com/photo-1579619173026-cc3edeb2ff98?auto=format&fit=crop&w=600&q=80', desc: 'Cabillaud frais, pâte à la bière, frites maison.', tags: [] },
+            { id: 5, type: 'plat', name: 'Entrecôte 300g', price: 24.50, img: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=600&q=80', desc: 'Viande race française, beurre maître d\'hôtel.', tags: ['Viande Française'] },
+            { id: 6, type: 'boisson', name: 'Pinte Guinness', price: 8.50, img: 'https://images.unsplash.com/photo-1618183479397-17367098204b?auto=format&fit=crop&w=600&q=80', desc: 'Stout irlandaise pression.', tags: [] },
+            { id: 7, type: 'boisson', name: 'Cocktail Moscow Mule', price: 10.00, img: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32d?auto=format&fit=crop&w=600&q=80', desc: 'Vodka, Ginger Beer, Citron vert.', tags: ['Populaire'] },
+            { id: 8, type: 'dessert', name: 'Cheesecake Oreo', price: 7.90, img: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=600&q=80', desc: 'Onctueux et croquant.', tags: ['Sucré'] }
+        ];
+
+        let cart = [];
+        let kitchenOrders = [
+            { id: 101, table: '04', items: ['The Boss Burger', 'Pinte Guinness'], status: 1, startTime: Date.now() - 600000 }, // Commencé il y a 10min
+            { id: 102, table: '08', items: ['Fish & Chips'], status: 0, startTime: Date.now() - 120000 } // Commencé il y a 2min
+        ];
+        
+        let tables = [
+            {id: 1, status: 'free', seats: 2}, {id: 2, status: 'occupied', seats: 4},
+            {id: 3, status: 'free', seats: 4}, {id: 4, status: 'occupied', seats: 6},
+            {id: 5, status: 'free', seats: 2}, {id: 6, status: 'free', seats: 8},
+            {id: 7, status: 'occupied', seats: 2}, {id: 8, status: 'free', seats: 4},
+            {id: 9, status: 'reserved', seats: 4}, {id: 10, status: 'free', seats: 4},
+            {id: 11, status: 'occupied', seats: 2}, {id: 12, status: 'client', seats: 4} // Table actuelle du client
+        ];
+
+        let currentSelection = null;
+
+        /* --- CLIENT LOGIC --- */
+        
+        function renderMenu(filter = 'all') {
+            const grid = document.getElementById('client-menu-grid');
+            if(!grid) return;
+            grid.innerHTML = '';
+            const items = filter === 'all' ? MENU : MENU.filter(i => i.type === filter);
+            
+            items.forEach(item => {
+                let tagsHtml = item.tags.map(t => `<span class="item-tag ${t==='Vegan'?'tag-vegan':(t==='Hot'?'tag-hot':'')}">${t}</span>`).join('');
+                
+                grid.innerHTML += `
+                    <div class="menu-item-card" onclick="openDetail(${item.id})">
+                        <div class="item-img" style="background-image: url('${item.img}')">
+                            ${tagsHtml}
+                        </div>
+                        <div style="padding:15px;">
+                            <h3 class="oswald" style="font-size:1.1rem; margin-bottom:5px;">${item.name}</h3>
+                            <p style="font-size:0.8rem; color:#aaa; margin-bottom:10px; height:32px; overflow:hidden;">${item.desc}</p>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <span style="font-weight:bold; color:var(--ab-gold);">${item.price.toFixed(2)} €</span>
+                                <i class="fa-solid fa-circle-plus" style="font-size:1.2rem; color:white;"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openDetail(id) {
+            currentSelection = MENU.find(i => i.id === id);
+            if(!currentSelection) return;
+            
+            document.getElementById('detail-img').src = currentSelection.img;
+            document.getElementById('detail-title').innerText = currentSelection.name;
+            document.getElementById('detail-desc').innerText = currentSelection.desc;
+            document.getElementById('detail-price').innerText = currentSelection.price.toFixed(2) + " €";
+            
+            // Afficher le sélecteur de cuisson uniquement pour les viandes
+            const cookingDiv = document.getElementById('detail-cuisson').parentNode;
+            cookingDiv.style.display = (currentSelection.type === 'burger' || currentSelection.name.includes('Entrecôte')) ? 'block' : 'none';
+            
+            document.getElementById('detail-modal').style.display = 'flex';
+        }
+
+        function addToCartFromModal() {
+            if(!currentSelection) return;
+            const cuisson = document.getElementById('detail-cuisson').value;
+            const itemToAdd = {
+                ...currentSelection,
+                variant: (currentSelection.type === 'burger' || currentSelection.name.includes('Entrecôte')) ? cuisson : null,
+                cartId: Date.now()
+            };
+            cart.push(itemToAdd);
+            updateCartUI();
+            closeModal('detail-modal');
+            
+            // Animation petit feedback
+            const btn = document.querySelector('.cart-trigger');
+            btn.style.animation = 'pulse-gold 0.5s ease';
+            setTimeout(() => btn.style.animation = '', 500);
+        }
+
+        function updateCartUI() {
+            const count = document.getElementById('cart-count');
+            count.innerText = cart.length;
+            count.style.display = cart.length > 0 ? 'flex' : 'none';
+            
+            // Calcul total
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            document.getElementById('cart-total').innerText = total.toFixed(2) + " €";
+            
+            // Enable pay button
+            document.getElementById('btn-pay').disabled = cart.length === 0;
+            document.getElementById('btn-pay').style.opacity = cart.length === 0 ? '0.5' : '1';
+        }
+
+        function openCart() {
+            const list = document.getElementById('cart-items');
+            list.innerHTML = '';
+            if(cart.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">Votre panier est vide.</p>';
+            } else {
+                cart.forEach((item, index) => {
+                    list.innerHTML += `
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;">
+                            <div>
+                                <div style="font-weight:bold;">${item.name}</div>
+                                <div style="font-size:0.8rem; color:#888;">${item.variant ? item.variant : ''}</div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <span style="font-weight:bold;">${item.price.toFixed(2)}€</span>
+                                <i class="fa-solid fa-trash" style="color:var(--danger); cursor:pointer;" onclick="removeFromCart(${index})"></i>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            document.getElementById('cart-modal').style.display = 'flex';
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            openCart(); // Re-render
+            updateCartUI();
+        }
+
+        function processPayment() {
+            closeModal('cart-modal');
+            // Simulation Apple Pay
+            const btn = document.getElementById('btn-pay');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Traitement...';
+            
+            setTimeout(() => {
+                // Générer le reçu
+                const receiptDiv = document.getElementById('receipt-items');
+                receiptDiv.innerHTML = cart.map(i => `
+                    <div style="display:flex; justify-content:space-between;">
+                        <span>${i.name}</span>
+                        <span>${i.price.toFixed(2)}</span>
+                    </div>
+                `).join('');
+                document.getElementById('receipt-total').innerText = document.getElementById('cart-total').innerText;
+                
+                // Envoyer en cuisine
+                const orderNames = cart.map(i => i.name + (i.variant ? ` (${i.variant})` : ''));
+                kitchenOrders.unshift({
+                    id: Date.now(),
+                    table: '12',
+                    items: orderNames,
+                    status: 0,
+                    startTime: Date.now()
+                });
+                renderKitchen(); // Update manager view instantly
+
+                // Reset Cart
+                cart = [];
+                updateCartUI();
+                btn.innerHTML = originalText;
+                
+                document.getElementById('payment-success-modal').style.display = 'flex';
+            }, 1500);
+        }
+
+        /* --- MANAGER LOGIC --- */
+        
+        function toggleAppMode() {
+            const cp = document.getElementById('page-client');
+            const mp = document.getElementById('page-manager');
+            if(cp.classList.contains('active')) {
+                cp.classList.remove('active'); mp.classList.add('active');
+                initCharts();
+                renderKitchen();
+                renderTableMap();
+                renderStocks();
+            } else {
+                mp.classList.remove('active'); cp.classList.add('active');
+            }
+        }
+
+        function showMgrSection(id, el) {
+            document.querySelectorAll('.mgr-link').forEach(l => l.classList.remove('active'));
+            el.classList.add('active');
+            document.querySelectorAll('.mgr-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('mgr-' + id).classList.add('active');
+        }
+
+        /* KITCHEN SYSTEM */
+        function renderKitchen() {
+            const cont = document.getElementById('kitchen-display');
+            if(!cont) return;
+            cont.innerHTML = '';
+            
+            kitchenOrders.forEach((o, i) => {
+                if(o.status === 2) return; // Hide finished
+                
+                const statusColor = o.status === 0 ? 'var(--info)' : 'var(--warning)';
+                const statusText = o.status === 0 ? 'ATTENTE' : 'PRÉPARATION';
+                
+                let itemsHtml = o.items.map(item => `<li>${item}</li>`).join('');
+
+                cont.innerHTML += `
+                    <div style="background:white; border-top:5px solid ${statusColor}; padding:15px; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                            <strong class="oswald" style="font-size:1.2rem;">TABLE ${o.table}</strong>
+                            <span class="ticket-timer" id="timer-${o.id}">00:00</span>
+                        </div>
+                        <ul style="padding-left:20px; margin-bottom:15px; font-size:0.9rem; line-height:1.5;">${itemsHtml}</ul>
+                        <div style="display:flex; gap:5px;">
+                            ${o.status === 0 ? `<button onclick="updateOrderStatus(${i}, 1)" style="flex:1; background:var(--mgr-accent); color:white; border:none; padding:8px; border-radius:4px; cursor:pointer;">Lancer</button>` : ''}
+                            <button onclick="updateOrderStatus(${i}, 2)" style="flex:1; background:var(--success); color:white; border:none; padding:8px; border-radius:4px; cursor:pointer;">Terminer</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updateOrderStatus(index, status) {
+            kitchenOrders[index].status = status;
+            renderKitchen();
+        }
+
+        /* TABLE MAP SYSTEM */
+        function renderTableMap() {
+            const grid = document.getElementById('table-grid');
+            if(!grid) return;
+            grid.innerHTML = '';
+            
+            tables.forEach(t => {
+                let icon = t.status === 'free' ? 'fa-chair' : (t.status === 'occupied' ? 'fa-utensils' : (t.status === 'reserved' ? 'fa-clock' : 'fa-user'));
+                let label = t.status === 'free' ? 'Libre' : (t.status === 'occupied' ? 'Occupée' : (t.status === 'reserved' ? 'Réservée' : 'Moi'));
+                let colorClass = t.status;
+                
+                grid.innerHTML += `
+                    <div class="table-spot ${colorClass}" onclick="toggleTableStatus(${t.id})">
+                        <span style="position:absolute; top:5px; left:10px; font-weight:bold;">${t.id}</span>
+                        <i class="fa-solid ${icon}"></i>
+                        <span style="font-size:0.8rem; font-weight:bold;">${label}</span>
+                        <span style="font-size:0.7rem;">${t.seats} pers.</span>
+                    </div>
+                `;
+            });
+        }
+        
+        function toggleTableStatus(id) {
+            const t = tables.find(x => x.id === id);
+            if(t.status === 'free') t.status = 'occupied';
+            else if(t.status === 'occupied') t.status = 'free';
+            renderTableMap();
+        }
+
+        /* STOCK SYSTEM */
+        function renderStocks() {
+            const list = document.getElementById('stock-list');
+            if(!list) return;
+            const stocks = [
+                { name: 'Pain Burger Brioché', level: 12, status: 'Critique' },
+                { name: 'Steak Haché Angus', level: 45, status: 'Moyen' },
+                { name: 'Filet Cabillaud', level: 80, status: 'Bon' },
+                { name: 'Fût Guinness', level: 25, status: 'Bas' }
+            ];
+            list.innerHTML = stocks.map(s => `
+                <tr style="border-bottom:1px solid #eee;">
+                    <td style="padding:15px; font-weight:bold;">${s.name}</td>
+                    <td style="padding:15px;"><span style="padding:4px 10px; border-radius:12px; font-size:0.7rem; color:white; background:${s.level<20? 'var(--danger)' : (s.level<50? 'var(--warning)' : 'var(--success)')}">${s.status}</span></td>
+                    <td style="padding:15px; width:40%;">
+                        <div style="height:6px; background:#eee; border-radius:3px; overflow:hidden;">
+                            <div style="width:${s.level}%; height:100%; background:${s.level<20? 'var(--danger)' : (s.level<50? 'var(--warning)' : 'var(--success)')}"></div>
+                        </div>
+                    </td>
+                    <td style="padding:15px;"><i class="fa-solid fa-cart-plus" style="cursor:pointer; color:var(--mgr-accent);"></i></td>
+                </tr>
+            `).join('');
+        }
+
+        /* --- UTILS --- */
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        
+        function filterMenu(type, btn) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderMenu(type);
+        }
+
+        /* CHART & TIMERS */
+        function initCharts() {
+            const canvas = document.getElementById('mainChart');
+            if(!canvas || window.myChartInstance) return;
+            
+            const ctx = canvas.getContext('2d');
+            window.myChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['18h', '19h', '20h', '21h', '22h', '23h'],
+                    datasets: [{
+                        label: 'Réel',
+                        data: [1200, 1900, 2450, 2100, null, null],
+                        borderColor: '#c5a059', backgroundColor: 'rgba(197,160,89,0.1)', fill: true, tension: 0.4
+                    }, {
+                        label: 'Prévision IA',
+                        data: [1100, 1800, 2300, 2600, 2800, 1500],
+                        borderColor: '#2c3e50', borderDash: [5, 5], tension: 0.4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Global Timer Loop for Kitchen Tickets
+        setInterval(() => {
+            if(!document.getElementById('mgr-kitchen').classList.contains('active')) return;
+            
+            kitchenOrders.forEach(order => {
+                if(order.status === 2) return;
+                const el = document.getElementById(`timer-${order.id}`);
+                if(el) {
+                    const diff = Math.floor((Date.now() - order.startTime) / 1000);
+                    const m = Math.floor(diff / 60).toString().padStart(2, '0');
+                    const s = (diff % 60).toString().padStart(2, '0');
+                    el.innerText = `${m}:${s}`;
+                    if(diff > 900) el.style.color = 'var(--danger)'; // Alerte rouge si > 15min
+                }
+            });
+        }, 1000);
+
+        window.onload = () => { renderMenu(); updateCartUI(); };
+
+    </script>
+</body>
+</html>
